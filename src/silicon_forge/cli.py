@@ -65,9 +65,56 @@ def pull(model: str, quant: str, group_size: int, force: bool) -> None:
 
 @main.command()
 @click.argument("model")
-def bench(model: str) -> None:
-    """Benchmark MODEL on this machine and record the result in the catalog."""
-    raise click.ClickException("'bench' is not implemented yet (phase 2 of initial development).")
+@click.option("--runs", default=3, show_default=True, help="Number of warm runs (median reported).")
+@click.option("--max-tokens", default=128, show_default=True, help="Tokens generated per run.")
+@click.option(
+    "--observations",
+    default="",
+    help="Free-text notes recorded with the entry (quirks, thermals, anything a number can't say).",
+)
+def bench(model: str, runs: int, max_tokens: int, observations: str) -> None:
+    """Benchmark MODEL on this machine and record the result in the catalog.
+
+    Cold start (first generation, one-time compile cost included) and warm
+    tokens/sec are measured and recorded separately, plus peak memory.
+    """
+    from silicon_forge import convert
+    from silicon_forge.bench import catalog as cat
+    from silicon_forge.bench import runner
+
+    try:
+        pulled = convert.find_pulled(model)
+    except convert.ModelResolutionError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    device = runner.device_info()
+    click.echo(f"benchmarking {pulled.name} on {device['chip']} ({device['os']['version']}) ...")
+    try:
+        measurements = runner.run_benchmark(
+            pulled.path,
+            warm_runs=runs,
+            max_tokens=max_tokens,
+            on_progress=lambda msg: click.echo(f"  {msg}"),
+        )
+    except runner.BenchmarkError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    entry = cat.new_entry(pulled.meta, device, measurements, observations=observations)
+    path = cat.append_entry(entry)
+
+    cold = measurements["cold_start"]
+    warm = measurements["warm"]
+    click.echo(f"✓ load: {measurements['load_seconds']:.2f}s")
+    click.echo(
+        f"✓ cold start: first token in {cold['time_to_first_token_seconds']:.2f}s, "
+        f"{cold['generation_tps']:.1f} tok/s"
+    )
+    click.echo(
+        f"✓ warm ({warm['runs']} runs): {warm['generation_tps_median']:.1f} tok/s generation, "
+        f"{warm['prompt_tps_median']:.1f} tok/s prompt"
+    )
+    click.echo(f"✓ peak memory: {measurements['peak_memory_bytes'] / 1e9:.2f} GB")
+    click.echo(f"recorded in {path}")
 
 
 @main.command()
@@ -96,9 +143,62 @@ def package(model: str, target: str, output: str | None) -> None:
 
 
 @main.command()
-def catalog() -> None:
+@click.option("--json", "as_json", is_flag=True, help="Dump the raw data as JSON.")
+def catalog(as_json: bool) -> None:
     """List models pulled, benchmarked, and packaged on this machine."""
-    raise click.ClickException("'catalog' is not implemented yet (phase 2 of initial development).")
+    import json as jsonlib
+
+    from silicon_forge import store
+    from silicon_forge.bench import catalog as cat
+
+    models = store.list_pulled_models()
+    try:
+        bench_catalog = cat.read_catalog()
+    except cat.CatalogError as exc:
+        raise click.ClickException(str(exc)) from exc
+    packages = (
+        sorted(p.name for p in store.packages_dir().iterdir())
+        if (store.packages_dir().is_dir())
+        else []
+    )
+
+    if as_json:
+        click.echo(
+            jsonlib.dumps(
+                {"models": models, "benchmarks": bench_catalog, "packages": packages}, indent=2
+            )
+        )
+        return
+
+    if not models and not bench_catalog["entries"] and not packages:
+        click.echo("nothing here yet — start with: silicon-forge pull qwen3:0.6b")
+        return
+
+    click.echo(f"models ({store.models_dir()}):")
+    for m in models:
+        q = m.get("quantization")
+        quant = f"{q['bits']}-bit" if q else "full precision"
+        click.echo(f"  {m['name']:<24} {quant:<14} from {m['hf_repo']}")
+    if not models:
+        click.echo("  (none)")
+
+    click.echo(f"\nbenchmarks ({store.catalog_path()}):")
+    for e in bench_catalog["entries"]:
+        meas = e["measurements"]
+        click.echo(
+            f"  {e['model']['name']:<24} {e['device'].get('chip', '?'):<14} "
+            f"cold {meas['cold_start']['time_to_first_token_seconds']:.2f}s→first token, "
+            f"warm {meas['warm']['generation_tps_median']:.1f} tok/s, "
+            f"peak {meas['peak_memory_bytes'] / 1e9:.2f} GB"
+        )
+    if not bench_catalog["entries"]:
+        click.echo("  (none)")
+
+    click.echo(f"\npackages ({store.packages_dir()}):")
+    for name in packages:
+        click.echo(f"  {name}")
+    if not packages:
+        click.echo("  (none)")
 
 
 if __name__ == "__main__":
