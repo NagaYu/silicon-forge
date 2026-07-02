@@ -122,8 +122,25 @@ def bench(model: str, runs: int, max_tokens: int, observations: str) -> None:
 @click.option("--host", default="127.0.0.1", show_default=True)
 @click.option("--port", default=11435, show_default=True)
 def serve(model: str, host: str, port: int) -> None:
-    """Serve MODEL over a local OpenAI-compatible HTTP API."""
-    raise click.ClickException("'serve' is not implemented yet (phase 3 of initial development).")
+    """Serve MODEL over a local OpenAI-compatible HTTP API.
+
+    Exposes /v1/chat/completions (streaming and non-streaming) and
+    /v1/models, so any OpenAI-compatible client works with zero glue code.
+    """
+    from silicon_forge import convert
+    from silicon_forge.serve import openai_server
+
+    try:
+        pulled = convert.find_pulled(model)
+    except convert.ModelResolutionError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    click.echo(f"loading {pulled.name} ...")
+    try:
+        server = openai_server.make_server(pulled.path, pulled.name, host, port)
+    except OSError as exc:
+        raise click.ClickException(f"cannot bind {host}:{port}: {exc}") from exc
+    openai_server.serve_forever(server)
 
 
 @main.command()
