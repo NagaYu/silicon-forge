@@ -152,11 +152,35 @@ def serve(model: str, host: str, port: int) -> None:
     help="Deployment target format.",
 )
 @click.option("--output", "-o", type=click.Path(), default=None, help="Output directory.")
-def package(model: str, target: str, output: str | None) -> None:
-    """Package MODEL for a deployment target."""
-    raise click.ClickException(
-        "'package' is not implemented yet (phases 4a/4b of initial development)."
-    )
+@click.option("--archive", is_flag=True, help="Also write a .tar.gz of the bundle (mlx target).")
+def package(model: str, target: str, output: str | None, archive: bool) -> None:
+    """Package MODEL for a deployment target.
+
+    --target mlx: portable, self-contained MLX bundle (stable).
+    --target core-ai: not yet implemented — prints the verified status of the
+    Core AI toolchain and the documented manual path instead of guessed code.
+    """
+    from pathlib import Path
+
+    from silicon_forge import convert
+    from silicon_forge.package import core_ai_bundle, mlx_bundle
+
+    if target == "core-ai":
+        try:
+            core_ai_bundle.package_core_ai(model, output=output)
+        except core_ai_bundle.CoreAINotSupportedError as exc:
+            raise click.ClickException(str(exc)) from exc
+        return
+
+    try:
+        result = mlx_bundle.package_mlx(
+            model, output=Path(output) if output else None, archive=archive
+        )
+    except (convert.ModelResolutionError, mlx_bundle.PackagingError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(f"✓ MLX bundle at {result.path}")
+    if result.archive:
+        click.echo(f"✓ archive at {result.archive}")
 
 
 @main.command()
