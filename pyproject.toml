@@ -1,0 +1,90 @@
+[project]
+name = "silicon-forge"
+version = "0.1.0"
+description = "Pull, convert, quantize, benchmark, serve, and package open-weight LLMs for Apple Silicon (MLX today, Core AI as it stabilizes)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Yuta Nagao" }]
+keywords = [
+  "mlx",
+  "apple-silicon",
+  "llm",
+  "quantization",
+  "core-ai",
+  "openai-compatible",
+  "on-device",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: MacOS",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+# Dependency policy: keep this list minimal, justify every entry.
+# (See CONTRIBUTING.md for the long-form rationale.)
+dependencies = [
+  # mlx-lm — Apple's own MIT-licensed LLM toolkit for MLX. This is the
+  # foundation of the whole conversion/quantization/generation pipeline,
+  # not an optional convenience. It transitively provides mlx,
+  # huggingface_hub (model downloads), and transformers (tokenizers).
+  "mlx-lm>=0.24",
+  # click — the CLI framework (chosen over typer for a smaller dependency
+  # footprint; typer itself is built on click).
+  "click>=8.1",
+]
+
+[project.urls]
+Homepage = "https://github.com/nagaoyuta/silicon-forge"
+Issues = "https://github.com/nagaoyuta/silicon-forge/issues"
+Changelog = "https://github.com/nagaoyuta/silicon-forge/blob/main/CHANGELOG.md"
+
+[project.scripts]
+silicon-forge = "silicon_forge.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/silicon_forge"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+  "E",   # pycodestyle errors
+  "F",   # pyflakes
+  "W",   # pycodestyle warnings
+  "I",   # isort
+  "UP",  # pyupgrade
+  "B",   # bugbear
+  "SIM", # simplify
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Integration tests download a real (small) model and need Apple Silicon;
+# they are opt-in via `pytest -m integration`. Plain `pytest` stays fast,
+# offline, and hardware-independent.
+addopts = "-m 'not integration'"
+markers = [
+  "integration: requires Apple Silicon, network access, and a real model download",
+]
