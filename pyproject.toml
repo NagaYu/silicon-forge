@@ -43,9 +43,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/nagaoyuta/silicon-forge"
-Issues = "https://github.com/nagaoyuta/silicon-forge/issues"
-Changelog = "https://github.com/nagaoyuta/silicon-forge/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/NagaYu/silicon-forge"
+Issues = "https://github.com/NagaYu/silicon-forge/issues"
+Changelog = "https://github.com/NagaYu/silicon-forge/blob/main/CHANGELOG.md"
 
 [project.scripts]
 silicon-forge = "silicon_forge.cli:main"

@@ -2,7 +2,7 @@
 
 **This is interoperability through a shared open protocol — not a dependency.**
 
-[`local-first-llm`](https://github.com/nagaoyuta/local-first-llm) is a separate,
+[`local-first-llm`](https://github.com/NagaYu/local-first-llm) is a separate,
 standalone project with a generic `openai-compatible` backend adapter that can
 talk to *any* endpoint speaking the OpenAI chat-completions API. `silicon-forge
 serve` exposes exactly that API. Point one at the other and they compose —

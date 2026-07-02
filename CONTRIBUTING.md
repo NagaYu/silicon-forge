@@ -5,7 +5,7 @@ Thanks for your interest! This project aims to stay small, honest, and useful on
 ## Development setup
 
 ```bash
-git clone https://github.com/nagaoyuta/silicon-forge
+git clone https://github.com/NagaYu/silicon-forge
 cd silicon-forge
 uv sync            # installs the package + dev group into .venv
 uv run pytest      # fast, offline unit tests
