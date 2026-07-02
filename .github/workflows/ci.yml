@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    # macos-latest runners are Apple Silicon (arm64), so mlx installs and the
+    # unit suite runs on real macOS. The integration suite (real model
+    # download + Metal inference) is NOT run here — virtualized GPUs make it
+    # unreliable and its numbers meaningless. See CONTRIBUTING.md.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Sync dependencies
+        run: uv sync
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Format check
+        run: uv run ruff format --check .
+
+      - name: Unit tests
+        run: uv run pytest -v
